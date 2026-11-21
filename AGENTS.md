@@ -71,6 +71,7 @@ go test -v -run TestFunctionName ./...
 ├── internal/
 │   └── audio/
 │       ├── chunk.go         # ffprobe duration + 30 s clip windows
+│       ├── silence.go       # silencedetect pauses + clip cut points
 │       ├── ffmpeg.go        # ffmpeg normalisation wrapper
 │       └── ffmpeg_test.go
 ├── main.go
@@ -96,7 +97,10 @@ the model only sees text tokens.
 
 - Audio models cap each clip at 30 s (`AudioClipLimit` in
   `model/renderers`), and the chat endpoint does not split longer audio, so
-  `cmd/transcribe.go` splits the input with `audio.Windows` (`internal/audio/chunk.go`).
+  `cmd/transcribe.go` splits the input with `audio.Windows` (`internal/audio/chunk.go`),
+  cutting at pauses found by `audio.DetectSilences` (`internal/audio/silence.go`,
+  ffmpeg `silencedetect`). `cutPoint` picks the longest pause in the second
+  half of each clip, not the latest: short pauses occur mid-sentence.
 - The model must list the `audio` capability (`ollama show <model>`);
   `checkAudioCapability` checks it before any clip is sent.
 - If upstream adds a native audio field to `api.Message`, switch

@@ -32,7 +32,7 @@ func TestWindows(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := Windows(tc.start, tc.duration, tc.total, tc.chunk)
+			got, err := Windows(tc.start, tc.duration, tc.total, tc.chunk, nil)
 			if tc.wantErr {
 				if err == nil {
 					t.Fatalf("expected error, got %v", got)

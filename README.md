@@ -2,8 +2,8 @@
 
 CLI tool that transcribes an audio file using a multimodal LLM served by
 [Ollama](https://ollama.com). Audio is normalised with `ffmpeg` to 16 kHz
-mono WAV (by default), split into clips of at most 30 seconds, and each clip is
-sent to the Ollama chat API. The transcript is streamed to stdout.
+mono WAV (by default), split into clips of at most 30 seconds (cut at pauses in the speech where
+possible), and each clip is sent to the Ollama chat API. The transcript is streamed to stdout.
 
 ## Prerequisites
 
@@ -45,7 +45,10 @@ ollama-speech-recogniser transcribe -f path/to/audio.m4a > transcript.txt
 | `--channels`      | `1`                                                                           | Target number of channels                           |
 | `--start`         | `0s`                                                                          | Start offset into the audio (e.g. `30s`, `1m15s`)   |
 | `--duration`      | `0s`                                                                          | Length to transcribe from `--start` (e.g. `30s`)    |
-| `--chunk`         | `30s`                                                                         | Length of each clip sent to the model (at most `30s`) |
+| `--chunk`         | `30s`                                                                         | Maximum length of each clip sent to the model (at most `30s`) |
+| `--silence-noise` | `-30`                                                                         | Level in dB below which audio counts as a pause     |
+| `--silence-duration` | `300ms`                                                                    | Shortest pause to cut clips at; `0` cuts every `--chunk` |
+| `-v, --verbose`   | `false`                                                                       | Print each clip's time range to stderr              |
 | `--keep-temp`     | `false`                                                                       | Keep the normalised temp files (debug)              |
 
 ### Example
@@ -90,7 +93,10 @@ ollama-speech-recogniser languages
 
 1. `ffprobe` measures the input, and the `--start`/`--duration` window is
    split into clips of at most `--chunk` (30 s), the per-clip limit of
-   Ollama's audio models.
+   Ollama's audio models. `ffmpeg`'s `silencedetect` filter finds pauses, and
+   each clip ends in the middle of the longest pause in the second half of
+   its 30 s, so sentences are not cut in two and clips stay at least 15 s
+   long. Without such a pause the clip is cut at 30 s.
 2. Each clip is transcoded via `ffmpeg` into a temporary WAV
    (`-ac 1 -ar 16000 -f wav`).
 3. The WAV bytes are attached to the chat message's `images` field. The

@@ -23,28 +23,44 @@ type Window struct {
 	Duration time.Duration
 }
 
+// End validates start against the input length total and returns where
+// the span [start, start+duration) ends. A zero duration means "to the end
+// of the input"; a span running past the input is clamped to it.
+func End(start, duration, total time.Duration) (time.Duration, error) {
+	if total <= 0 {
+		return 0, fmt.Errorf("audio: input has no measurable duration")
+	}
+	if start >= total {
+		return 0, fmt.Errorf("audio: start offset %s is beyond the end of the audio (%s)", start, total)
+	}
+	if duration > 0 && start+duration < total {
+		return start + duration, nil
+	}
+	return total, nil
+}
+
 // Windows splits the span [start, start+duration) of an input of length
-// total into consecutive windows no longer than chunk. A zero duration means
-// "to the end of the input". It returns an error when start is beyond the
-// end of the input.
-func Windows(start, duration, total, chunk time.Duration) ([]Window, error) {
+// total into consecutive windows no longer than chunk (see End for the span
+// rules). When silences is non-empty, each window ends in a pause where one
+// is available (see cutPoint), so speech is not cut mid-sentence; otherwise
+// windows are exactly chunk long.
+func Windows(start, duration, total, chunk time.Duration, silences []Silence) ([]Window, error) {
 	if chunk <= 0 || chunk > MaxChunk {
 		return nil, fmt.Errorf("audio: chunk length must be in (0, %s], got %s", MaxChunk, chunk)
 	}
-	if total <= 0 {
-		return nil, fmt.Errorf("audio: input has no measurable duration")
-	}
-	if start >= total {
-		return nil, fmt.Errorf("audio: start offset %s is beyond the end of the audio (%s)", start, total)
-	}
-	end := total
-	if duration > 0 && start+duration < total {
-		end = start + duration
+	end, err := End(start, duration, total)
+	if err != nil {
+		return nil, err
 	}
 
 	var windows []Window
-	for s := start; s < end; s += chunk {
-		windows = append(windows, Window{Start: s, Duration: min(chunk, end-s)})
+	for s := start; s < end; {
+		next := end
+		if end-s > chunk {
+			next = cutPoint(s, chunk, silences)
+		}
+		windows = append(windows, Window{Start: s, Duration: next - s})
+		s = next
 	}
 	return windows, nil
 }

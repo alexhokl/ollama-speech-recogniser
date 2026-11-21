@@ -32,6 +32,11 @@ type transcribeOptions struct {
 	start      time.Duration
 	duration   time.Duration
 	chunk      time.Duration
+	// silenceNoise and silenceMin configure pause detection; a zero
+	// silenceMin disables it and clips are cut every chunk.
+	silenceNoise float64
+	silenceMin   time.Duration
+	verbose      bool
 }
 
 var transcribeOpts transcribeOptions
@@ -53,7 +58,7 @@ var transcribeCmd = &cobra.Command{
 	Short: "Transcribe an audio file using an Ollama multimodal model",
 	Long: `Transcribe reads the audio file specified with --file, normalises it
 via ffmpeg (16 kHz mono WAV by default), splits it into clips of at most 30
-seconds and sends each clip to an audio-capable Ollama model. The transcript
+seconds, cutting at pauses where possible, and sends each clip to an audio-capable Ollama model. The transcript
 is streamed to stdout as the model generates it.`,
 	RunE: runTranscribe,
 }
@@ -76,7 +81,10 @@ func init() {
 	flags.BoolVar(&transcribeOpts.keepTemp, "keep-temp", false, "Keep the normalised temporary audio files (for debugging)")
 	flags.DurationVar(&transcribeOpts.start, "start", 0, "Start offset into the audio (e.g. 30s, 1m15s). 0 means from the beginning")
 	flags.DurationVar(&transcribeOpts.duration, "duration", 0, "Length of audio to transcribe starting from --start (e.g. 30s, 2m). 0 means to the end")
-	flags.DurationVar(&transcribeOpts.chunk, "chunk", audio.MaxChunk, "Length of each clip sent to the model (at most 30s)")
+	flags.DurationVar(&transcribeOpts.chunk, "chunk", audio.MaxChunk, "Maximum length of each clip sent to the model (at most 30s)")
+	flags.Float64Var(&transcribeOpts.silenceNoise, "silence-noise", -30, "Level in dB below which audio counts as a pause, for choosing where to cut clips")
+	flags.DurationVar(&transcribeOpts.silenceMin, "silence-duration", 300*time.Millisecond, "Shortest pause to cut clips at. 0 disables pause detection and cuts every --chunk")
+	flags.BoolVarP(&transcribeOpts.verbose, "verbose", "v", false, "Print each clip's time range to stderr")
 
 	if err := transcribeCmd.MarkFlagRequired("file"); err != nil {
 		cli.LogUnableToMarkFlagAsRequired("file", err)
@@ -110,7 +118,21 @@ func runTranscribe(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	windows, err := audio.Windows(start, duration, total, transcribeOpts.chunk)
+	end, err := audio.End(start, duration, total)
+	if err != nil {
+		return err
+	}
+	var silences []audio.Silence
+	if transcribeOpts.silenceMin > 0 {
+		silences, err = audio.DetectSilences(ctx, transcribeOpts.path, end, audio.SilenceOptions{
+			NoiseDB:     transcribeOpts.silenceNoise,
+			MinDuration: transcribeOpts.silenceMin,
+		})
+		if err != nil {
+			return err
+		}
+	}
+	windows, err := audio.Windows(start, duration, total, transcribeOpts.chunk, silences)
 	if err != nil {
 		return err
 	}
@@ -129,8 +151,11 @@ func runTranscribe(cmd *cobra.Command, args []string) error {
 		if i > 0 {
 			fmt.Println()
 		}
+		if transcribeOpts.verbose {
+			fmt.Fprintf(os.Stderr, "clip %d/%d: %s-%s\n", i+1, len(windows), fmtOffset(w.Start), fmtOffset(w.Start+w.Duration))
+		}
 		if err := transcribeWindow(ctx, client, prompt, w); err != nil {
-			return fmt.Errorf("clip %d/%d (%s-%s): %w", i+1, len(windows), w.Start, w.Start+w.Duration, err)
+			return fmt.Errorf("clip %d/%d (%s-%s): %w", i+1, len(windows), fmtOffset(w.Start), fmtOffset(w.Start+w.Duration), err)
 		}
 	}
 	fmt.Println()
@@ -225,4 +250,9 @@ func buildPrompt(basePrompt string, source, target lang.Language) string {
 			source.Name, source.Name)
 	}
 	return b.String()
+}
+
+// fmtOffset renders an audio offset rounded to tenths of a second.
+func fmtOffset(d time.Duration) string {
+	return d.Round(100 * time.Millisecond).String()
 }
