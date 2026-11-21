@@ -1,0 +1,51 @@
+version: "3"
+
+env:
+  APP_NAME: ollama-speech-recogniser
+
+tasks:
+  build:
+    desc: Go build without output
+    cmd: go build ./...
+
+  install:
+    desc: Install
+    cmd: go install
+
+  test:
+    desc: Run unit tests
+    cmd: go test ./...
+
+  coverage:
+    desc: Unit test with coverage
+    cmd: go test --cover ./...
+
+  coverage-html:
+    desc: Test with coverage in HTML
+    cmd: go test -coverprofile=coverage.out ./... && go tool cover -html=coverage.out -o coverage.html
+
+  open-coverage-html:
+    desc: Test with coverage in HTML and open the HTML
+    cmds:
+      - task coverage-html
+      - open coverage.html
+
+  bench:
+    desc: Run benchmarks on CPU and memory
+    cmd: go test -bench=. -benchmem ./...
+
+  lint:
+    desc: Lint
+    cmd: golangci-lint run
+
+  sec:
+    desc: Security check
+    cmd: gosec ./...
+
+  completion-mac:
+    desc: Generate bash completion and save to homebrew
+    cmd: $APP_NAME completion bash > /opt/homebrew/etc/bash_completion.d/$APP_NAME
+
+  completion-linux:
+    desc: Generate bash completion and save configuration directory
+    cmd: $APP_NAME completion bash | sudo tee /etc/bash_completion.d/$APP_NAME
