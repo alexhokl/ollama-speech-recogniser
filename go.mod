@@ -3,7 +3,7 @@ module github.com/alexhokl/ollama-speech-recogniser
 go 1.27.5
 
 require (
-	github.com/alexhokl/helper v0.0.102
+	github.com/alexhokl/helper v0.0.103
 	github.com/ollama/ollama v0.40.17
 	github.com/spf13/cobra v1.10.2
 )
