@@ -3,7 +3,7 @@ module github.com/alexhokl/ollama-speech-recogniser
 go 1.27.5
 
 require (
-	github.com/alexhokl/helper v0.0.93
+	github.com/alexhokl/helper v0.0.102
 	github.com/ollama/ollama v0.40.17
 	github.com/spf13/cobra v1.10.2
 )
@@ -20,7 +20,7 @@ require (
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
 	github.com/sagikazarmark/locafero v0.7.0 // indirect
 	github.com/sourcegraph/conc v0.3.0 // indirect
-	github.com/spf13/afero v1.12.0 // indirect
+	github.com/spf13/afero v1.15.0 // indirect
 	github.com/spf13/cast v1.7.1 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
 	github.com/spf13/viper v1.20.1 // indirect
