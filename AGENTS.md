@@ -19,7 +19,7 @@ This project uses [Taskfile.yml](Taskfile.yml) for defining common commands.
 - `task bench` - Run benchmarks on CPU and memory
 
 **Lint and Security:**
-- `task lint` - Run golangci-lint
+- `task lint` - Run golangci-lint (lists every issue, while a plain `golangci-lint run` hides repeated ones)
 - `task sec` - Security check with gosec
 
 ### Go Commands
@@ -27,7 +27,6 @@ This project uses [Taskfile.yml](Taskfile.yml) for defining common commands.
 - `go test ./...` - Run all tests
 - `go test -cover ./...` - Run all tests with coverage
 - `go test -bench=. -benchmem ./...` - Run benchmarks with memory profiling
-- `golangci-lint run` - Run linter
 - `gosec ./...` - Security check
 
 ### Running a Single Test
